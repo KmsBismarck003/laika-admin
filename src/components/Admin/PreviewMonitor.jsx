@@ -65,11 +65,17 @@ const PreviewMonitor = ({ type, data, title = "FIELD MONITOR - LIVE FEED", onPos
                                     <div className="preview-glass-panel meta-header">
                                         <h2 className="preview-title">{data.name || 'NOMBRE DEL EVENTO'}</h2>
                                         <div className="preview-meta-row">
-                                            <span> {formatDate(data.event_date)}</span>
-                                            {data.event_time && <span> • 🕐 {data.event_time} HRS</span>}
+                                            <span>{formatDate(data.event_date)}</span>
+                                            {data.event_time && (
+                                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                                                    <Icon name="clock" size={12} /> {data.event_time} HRS
+                                                </span>
+                                            )}
                                         </div>
                                         <div className="preview-meta-row location">
-                                            <span>📍 {data.venue || data.location || 'RECINTO POR CONFIRMAR'}</span>
+                                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                                                <Icon name="map-pin" size={12} /> {data.venue || data.location || 'RECINTO POR CONFIRMAR'}
+                                            </span>
                                         </div>
                                     </div>
 

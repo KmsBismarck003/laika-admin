@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import { Check, Save } from 'lucide-react';
 import { venueAPI } from '@/services/api';
 import { useNotification } from '@/context/NotificationContext';
 import BlockGeneratorWizard from './components/BlockGeneratorWizard';
@@ -39,6 +40,7 @@ const AdminVenueMap = () => {
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [saveFeedback, setSaveFeedback] = useState(null);
   const [roomInfo, setRoomInfo] = useState({ name: 'Sala' });
   const [totalCapacity, setTotalCapacity] = useState(0);
 
@@ -124,8 +126,10 @@ const AdminVenueMap = () => {
       try {
         const res = await venueAPI.getRoomMap(roomId);
         if (res) {
-          setRoomInfo(res);
-          setTotalCapacity(res.total_capacity || res.capacity || 0);
+          const resolvedName = res.room?.name || res.name || `Sala #${roomId}`;
+          const resolvedCapacity = res.room?.capacity || res.total_capacity || res.capacity || 0;
+          setRoomInfo({ ...res, name: resolvedName });
+          setTotalCapacity(resolvedCapacity);
           if (res.layout_json?.components) {
             setComponents(res.layout_json.components);
           }
@@ -402,9 +406,13 @@ const AdminVenueMap = () => {
         }))
       };
       await venueAPI.saveRoomMap(roomId, payload);
-      success('¡Mapa guardado!');
+      success('Mapa guardado correctamente');
+      setSaveFeedback({ type: 'ok', text: 'Guardado' });
+      setTimeout(() => setSaveFeedback(null), 3000);
     } catch (err) {
-      showError('Error al guardar: ' + err.message);
+      const msg = err?.message || 'Error al guardar el mapa';
+      showError('Error al guardar: ' + msg);
+      setSaveFeedback({ type: 'err', text: msg });
     } finally {
       setSaving(false);
     }
@@ -441,8 +449,20 @@ const AdminVenueMap = () => {
           <button className="avm-icon-btn" onClick={() => setShowTemplatesModal(true)} title="Usar Plantilla">
             🪄 Plantillas
           </button>
-          <button className="avm-save-btn" onClick={saveMap} disabled={saving}>
-            {saving ? '...' : '💾 GUARDAR'}
+          <button
+            className="avm-save-btn"
+            onClick={saveMap}
+            disabled={saving}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+              background: saveFeedback?.type === 'ok' ? '#16a34a' : undefined,
+              color: saveFeedback?.type === 'ok' ? '#ffffff' : undefined,
+            }}
+          >
+            {saveFeedback?.type === 'ok' ? <Check size={14} /> : <Save size={14} />}
+            <span>{saving ? 'Guardando...' : saveFeedback?.type === 'ok' ? 'GUARDADO' : 'GUARDAR'}</span>
           </button>
         </div>
       </header>
