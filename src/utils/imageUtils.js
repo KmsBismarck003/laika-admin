@@ -10,23 +10,26 @@ export const getImageUrl = (path) => {
 
   let cleanPath = String(path).trim();
 
-  // Si ya es una URL absoluta o blob, devolver directamente
-  if (cleanPath.startsWith('http://') || cleanPath.startsWith('https://') || cleanPath.startsWith('blob:') || cleanPath.startsWith('data:')) {
-    return cleanPath;
-  }
-
   // Normalizar doble /api/
   cleanPath = cleanPath.replace(/\/api\/api\//g, '/api/');
 
-  // Derivar base de Pilgrim (eliminando '/api' final para recursos estáticos si aplica)
+  // Derivar base de Pilgrim (eliminando '/api' final; si PILGRIM_API_URL es '/api', queda '')
   const pilgrimOrigin = PILGRIM_API_URL.replace(/\/api\/?$/, '');
 
-  // Manejar uploads
-  if (cleanPath.startsWith('/uploads/')) {
-    return `${pilgrimOrigin}${cleanPath}`;
+  // Self-healing: si la BD tiene rutas con localhost/127.0.0.1 o rutas relativas a uploads/, normalizar
+  const uploadIdx = cleanPath.indexOf('uploads/');
+  if (uploadIdx !== -1 && (
+    cleanPath.startsWith('/uploads/') ||
+    cleanPath.startsWith('uploads/') ||
+    cleanPath.includes('localhost') ||
+    cleanPath.includes('127.0.0.1')
+  )) {
+    return `${pilgrimOrigin}/${cleanPath.substring(uploadIdx)}`;
   }
-  if (cleanPath.startsWith('uploads/')) {
-    return `${pilgrimOrigin}/${cleanPath}`;
+
+  // Si ya es una URL absoluta externa o blob/data URI, devolver directamente
+  if (cleanPath.startsWith('http://') || cleanPath.startsWith('https://') || cleanPath.startsWith('blob:') || cleanPath.startsWith('data:')) {
+    return cleanPath;
   }
 
   // Asegurar diagonal inicial
