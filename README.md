@@ -1,132 +1,97 @@
 # Modulo Administrador - LAIKA Club (laika-admin)
 
-Modulo de administracion y control central para la plataforma LAIKA Club. Aplicacion web SPA desacoplada, disenada para personal directivo y administradores del sistema con permisos de alto nivel.
+Aplicacion web SPA desacoplada para la administracion central, control de accesos, aprobacion comercial, diseno grafico de recintos y monitoreo operativo de LAIKA Club.
 
 ---
 
 ## 1. Descripcion General
 
-El modulo `laika-admin` proporciona una interfaz grafica para la supervision y gestion global de la plataforma: control de accesos basados en roles (RBAC), aprobacion de mercancias propuestas por gestores, configuracion de anuncios publicitarios, auditoria en tiempo real del estado de bases de datos relacionales, trazabilidad de respaldos SQL Vault y diseno interactivo de recintos y mapas de asientos mediante lienzos graficos.
+`laika-admin` concentra las herramientas administrativas de alto nivel de la plataforma: gestion de usuarios y auditoria de autenticacion, supervision de eventos e historial, gestion B2B y contratos de gestores, aprobacion de mercancia, campanas publicitarias, difusion por correo y notificaciones push, diseno visual de mapas de asientos con Konva, monitor de base de datos, registros del sistema, configuracion de Lucky Seat y analitica Big Data.
 
-La aplicacion opera desacoplada de la interfaz publica y se comunica de forma exclusiva con el backend mediante el API Gateway central (Pilgrim) en el puerto 8000.
+Toda comunicacion con el backend se canaliza mediante Pilgrim API Gateway (puerto 8000) con autenticacion JWT (`Authorization: Bearer <token>`).
 
 ---
 
 ## 2. Stack Tecnologico
 
-- **Framework Web**: React 19.0.0
-- **Empaquetador y Servidor de Desarrollo**: Vite 6.0.0
-- **Enrutamiento**: React Router DOM 7.1.0
-- **Lienzo Grafico Interactivo (Venue Designer)**: Konva 10.5.0 y React-Konva 19.2.7
-- **Visualizacion de Analitica y Datos**: Plotly.js 3.0.0 y React-Plotly.js 2.6.0
-- **Exportacion de Reportes y Auditorias**: jsPDF 2.5.2 y html2canvas 1.4.1
-- **Cliente HTTP**: Axios 1.7.9
-- **Iconografia**: Lucide React 0.460.0
+Versiones exactas declaradas en `laika-admin/package.json`:
+
+- **Framework Web**: `react` `^19.0.0`, `react-dom` `^19.0.0`
+- **Empaquetador y Servidor**: `vite` `^6.0.0`, `@vitejs/plugin-react` `^4.3.4`
+- **Enrutamiento**: `react-router-dom` `^7.1.0`
+- **Diseno Grafico de Recintos**: `konva` `^10.5.0`, `react-konva` `^19.2.7`
+- **Visualizacion Analitica**: `plotly.js` `^3.0.0`, `react-plotly.js` `^2.6.0`
+- **Exportacion PDF / Captura**: `jspdf` `^2.5.2`, `html2canvas` `^1.4.1`
+- **Cliente HTTP**: `axios` `^1.7.9`
+- **Iconografia**: `lucide-react` `^0.460.0`
+- **Selector de Contenido**: `emoji-picker-react` `^4.18.0`
 
 ---
 
-## 3. Arquitectura y Comunicacion
+## 3. Arquitectura, Puerto y Rutas
 
-- **Puerto Local**: 3010 (rango de red asignado para el rol administrador: 3010-3019)
-- **API Gateway (Pilgrim)**: `http://localhost:8000/api/admin`
-- **Mecanismo de Autenticacion**: Tokens JWT transmitidos en cabecera `Authorization: Bearer <token>`, verificados perimetralmente en el Gateway antes de su resolucion en el microservicio de autenticacion (`laika_auth`: 8101) y administracion (`laika_admin`: 8102).
+- **Puerto Local**: `3010` (`vite --port 3010 --host`).
+- **Gateway**: `http://localhost:8000` (Pilgrim API Gateway).
+- **Guardia de Acceso**: Todas las rutas administrativas estan protegidas por `AdminProtectedRoute` dentro de `AdminLayout` (`src/routes/index.jsx`).
 
-```
-[ Navegador Web ]
-       |
-       | HTTP / Localhost:3010
-       v
-[ laika-admin (Vite SPA) ]
-       |
-       | Peticiones REST con JWT
-       v
-[ Pilgrim API Gateway (Puerto 8000) ]
-       |
-       +---> /api/admin/*    ---> Microservicio Admin (Puerto 8102)
-       +---> /api/auth/*     ---> Microservicio Auth (Puerto 8101)
-       +---> /api/events/*   ---> Microservicio Events (Puerto 8201)
-       +---> /api/database/* ---> Monitor SQL y Vault (Puerto 8102)
-```
+### Mapa Real de Rutas (`src/routes/index.jsx`)
+
+| Categoria | Rutas | Vista / Modulo |
+| :--- | :--- | :--- |
+| **Autenticacion** | `/login`, `/auth-sync` | `Login`, `AuthSync` |
+| **Resumen** | `/admin`, `/admin/dashboard` | `Dashboard` |
+| **Usuarios y Seguridad** | `/admin/users`, `/admin/auth-audit` | `Users`, `AuthAudit` |
+| **Eventos y Ventas** | `/admin/events`, `/admin/history`, `/admin/b2b`, `/admin/manager-contracts`, `/admin/sales`, `/admin/merchandise` | `Events`, `EventHistory`, `B2BManager`, `ManagerContracts`, `SalesReports`, `MerchandiseApproval` |
+| **Recintos y Mapas** | `/admin/venues`, `/admin/venue-map`, `/admin/venues/:venueId/rooms/:roomId/map` | `Venues`, `AdminVenueMap` |
+| **Marketing y Difusion** | `/admin/ads`, `/admin/laika`, `/admin/emails`, `/admin/push-manager`, `/admin/ticker` | `Ads`, `LaikaManager`, `EmailManager`, `PushAdminPanel`, `NewsTickerAdmin` |
+| **Infraestructura y Config** | `/admin/database`, `/admin/database-monitor`, `/admin/logs`, `/admin/config`, `/admin/config/lucky-seat`, `/admin/restore-audit` | `Database`, `DatabaseMonitor`, `Logs`, `Config`, `LuckySeatConfig`, `RestoreAudit` |
+| **Analitica** | `/admin/big-data` | `BigDataAnalytics` |
 
 ---
 
-## 4. Funcionalidades Principales
+## 4. Estructura del Proyecto
 
-1. **Gestion de Usuarios y Seguridad (RBAC)**:
-   - Consulta, alta, edicion y revocacion de cuentas de usuarios.
-   - Asignacion granular de roles (`admin`, `gestor`, `operador`, `usuario`).
-   - Revision de registros de intentos de acceso y bloqueos de seguridad.
-
-2. **Aprobacion y Supervision de Mercancia**:
-   - Bandeja de entrada para productos de tienda propuestos por los gestores de eventos.
-   - Aprobacion, rechazo o solicitud de modificaciones antes de la publicacion en el catalogo general.
-
-3. **Editor Grafico de Recintos y Asientos**:
-   - Disenador visual interactivo basado en Konva para trazar filas, columnas y zonas de recintos.
-   - Asignacion de identificadores unicos por asiento y definicion de aforos maximos.
-
-4. **Monitoreo de Base de Datos y SqlVault**:
-   - Consola de estado del motor MySQL en tiempo real.
-   - Gestion de respaldos manuales y programados con descarga de archivos SQL.
-
-5. **Campanas Publicitarias y Anuncios**:
-   - Administracion de banners promocionales, asignacion de prioridades y fechas de vigencia.
-
----
-
-## 5. Estructura del Proyecto
-
-```
+```text
 laika-admin/
 ├── src/
-│   ├── assets/              # Recursos estaticos e imagenes
-│   ├── components/          # Componentes reutilizables de UI (modales, tablas, alertas)
-│   ├── hooks/               # Custom hooks de logica desacoplada
-│   ├── pages/               # Vistas principales del panel administrativo
-│   │   ├── Dashboard/       # Metricas globales del sistema
-│   │   ├── Users/           # Administracion de usuarios y roles
-│   │   ├── Events/          # Auditoria de eventos activos y concluidos
-│   │   ├── Merchandise/     # Aprobacion de articulos de catalogo
-│   │   ├── Venues/          # Disenador de mapas y recintos
-│   │   ├── Database/        # Consola de estado MySQL y SqlVault
-│   │   └── Ads/             # Gestion de campanas publicitarias
-│   ├── services/            # Clientes HTTP y contratos de integracion API
-│   ├── styles/              # Hojas de estilo y tokens de diseno
-│   ├── App.jsx              # Enrutador principal de la aplicacion
-│   └── main.jsx             # Punto de entrada y montaje DOM
+│   ├── assets/                 # Recursos estaticos
+│   ├── components/             # Componentes reutilizables y monitores (incluye Admin/DatabaseMonitor)
+│   ├── config/                 # Configuracion central de cliente y entorno
+│   ├── context/                # AuthProvider, ThemeProvider, NotificationProvider, SkeletonProvider
+│   ├── hooks/                  # Custom hooks compartidos
+│   ├── layouts/                # AdminLayout
+│   ├── pages/                  # Modulos de vistas (Ads, AuthAudit, B2B, Config, Dashboard, Database, EmailManager, EventHistory, Events, LaikaManager, Login, Logs, ManagerContracts, Merch, MerchandiseApproval, NewsTicker, PushManager, RestoreAudit, SalesReports, Users, VenueMap, Venues, BigDataAnalytics.jsx, AuthSync.jsx)
+│   ├── routes/
+│   │   └── index.jsx           # Definicion de rutas con lazy loading
+│   ├── services/               # Servicios HTTP hacia Pilgrim Gateway
+│   ├── styles/                 # Hojas de estilo globales y tokens semanticos
+│   ├── utils/                  # Utilidades compartidas
+│   ├── App.jsx                 # Composicion de providers y enrutador
+│   └── main.jsx                # Punto de entrada
 ├── package.json
 └── vite.config.js
 ```
 
 ---
 
-## 6. Instalacion y Puesta en Marcha
+## 5. Instalacion y Ejecucion
 
 ### Prerrequisitos
-- Node.js version 18 o superior.
-- Gestor de paquetes npm version 9 o superior.
-- API Gateway Pilgrim activo en el puerto 8000.
+- Node.js 18 o superior.
+- Pilgrim API Gateway activo en el puerto `8000`.
 
-### Instalacion de Dependencias
+### Comandos Disponibles (`package.json`)
 ```bash
 cd laika-admin
 npm install
-```
 
-### Ejecucion en Entorno de Desarrollo
-```bash
+# Servidor de desarrollo en http://localhost:3010
 npm run dev
-```
-La aplicacion estara disponible en `http://localhost:3010`.
+# (equivalente: npm start)
 
-### Compilacion para Produccion
-```bash
+# Compilacion de produccion (salida en dist/)
 npm run build
-```
-Los archivos estaticos optimizados se generaran en el directorio `dist/`.
 
-### Previsualizacion de Build Productivo
-```bash
+# Previsualizacion del build en el puerto 3010
 npm run preview
 ```
-Inicia un servidor local en el puerto 3010 sirviendo el paquete optimizado de produccion.
