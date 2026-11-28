@@ -10,7 +10,15 @@ import './Login.css';
 const DECOUPLED_PORTS = {
   admin: 3010,
   gestor: 3020,
-  operador: 3030
+  operador: 3030,
+  usuario: 3000
+};
+
+const PROD_PORTAL_URLS = {
+  admin: import.meta.env?.VITE_ADMIN_PORTAL_URL || 'https://laikaadmin.vercel.app',
+  gestor: import.meta.env?.VITE_GESTOR_PORTAL_URL || 'https://laikagestor.vercel.app',
+  operador: import.meta.env?.VITE_OPERADOR_PORTAL_URL || 'https://laikaoperador.vercel.app',
+  usuario: import.meta.env?.VITE_CLUB_PORTAL_URL || 'https://laika-club.vercel.app'
 };
 
 const roleRedirectMap = {
@@ -20,22 +28,32 @@ const roleRedirectMap = {
   usuario: '/user/dashboard'
 };
 
-const handleRoleRedirection = (userObj, navigate, from = null) => {
-  const userRole = userObj?.role;
-  const targetPort = DECOUPLED_PORTS[userRole];
-  const currentPort = window.location.port ? parseInt(window.location.port, 10) : 80;
+const isLocalEnvironment = () =>
+  typeof window !== 'undefined' &&
+  (window.location.hostname === 'localhost' ||
+    window.location.hostname === '127.0.0.1' ||
+    window.location.hostname.endsWith('.local'));
 
-  if (targetPort && currentPort !== targetPort) {
-    const token = localStorage.getItem('token') || sessionStorage.getItem('token');
-    const b64User = btoa(encodeURIComponent(JSON.stringify(userObj)));
-    const targetPath = roleRedirectMap[userRole] || '/';
-    window.location.href = `http://localhost:${targetPort}/auth-sync?token=${token}&user=${b64User}&redirect=${encodeURIComponent(targetPath)}`;
-    return true;
+const handleRoleRedirection = (userObj, navigate, from = null) => {
+  const userRole = userObj?.role || 'usuario';
+  const isAdmin = userRole === 'admin' || userObj?.is_admin || userObj?.is_superuser;
+
+  // Si es administrador, permanecer siempre dentro de este portal (Vercel o local)
+  if (isAdmin) {
+    const targetPath = from || '/admin';
+    navigate(targetPath, { replace: true });
+    return false;
   }
 
-  const targetPath = from || '/admin';
-  navigate(targetPath, { replace: true });
-  return false;
+  const token = localStorage.getItem('token') || sessionStorage.getItem('token');
+  const b64User = btoa(encodeURIComponent(JSON.stringify(userObj)));
+  const targetPath = roleRedirectMap[userRole] || '/';
+  const targetOrigin = isLocalEnvironment()
+    ? `http://localhost:${DECOUPLED_PORTS[userRole] || 3000}`
+    : (PROD_PORTAL_URLS[userRole] || PROD_PORTAL_URLS.usuario).replace(/\/+$/, '');
+
+  window.location.href = `${targetOrigin}/auth-sync?token=${encodeURIComponent(token || '')}&user=${encodeURIComponent(b64User)}&redirect=${encodeURIComponent(targetPath)}`;
+  return true;
 };
 
 const Login = () => {
